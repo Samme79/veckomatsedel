@@ -1,4 +1,4 @@
-const CACHE = "veckomatsedel-v1";
+const CACHE = "veckomatsedel-v2";
 const FILER = ["./", "index.html", "style.css", "app.js", "recept.js", "manifest.json", "icon.svg"];
 
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILER))));

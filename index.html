@@ -16,6 +16,7 @@
   <nav>
     <button data-tab="meny" class="active">Meny</button>
     <button data-tab="lista">Inköpslista</button>
+    <button data-tab="recept">Recept</button>
     <button data-tab="butik">Butik</button>
   </nav>
 </header>
@@ -36,6 +37,17 @@
     </div>
     <div id="listaInnehall"></div>
     <button id="rensaBockade" class="sekundar">Ta bort bockade</button>
+  </section>
+  <section id="recept" hidden>
+    <div class="kort">
+      <input id="rNamn" placeholder="Receptets namn">
+      <input id="rUrl" placeholder="Länk till receptet (valfritt)" inputmode="url">
+      <label>Antal portioner i receptet <input id="rPort" type="number" min="1" value="4"></label>
+      <textarea id="rIng" rows="6" placeholder="En ingrediens per rad, t.ex.&#10;400 g Köttfärs&#10;2 dl Grädde | Mejeri &amp; ägg"></textarea>
+      <button id="sparaRecept" class="primar">Spara recept</button>
+    </div>
+    <h3>Mina recept</h3>
+    <div id="egnaLista"></div>
   </section>
   <section id="butik" hidden>
     <p>Ordning på avdelningarna i <b>ICA Maxi Sundsvall</b>, i den ordning du går genom butiken. Justera efter hur det faktiskt ser ut – inköpslistan sorteras efter denna.</p>

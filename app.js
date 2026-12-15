@@ -2,6 +2,10 @@ const DAGAR = ["Måndag", "Tisdag", "Onsdag", "Torsdag"];
 const KEY = "veckomatsedel.v1";
 
 let state = ladda();
+state.egna ||= [];
+
+function alla() { return RECEPT.concat(state.egna); }
+
 
 function ladda() {
   try {
@@ -13,16 +17,20 @@ function ladda() {
 function spara() { localStorage.setItem(KEY, JSON.stringify(state)); }
 
 function slumpaVecka() {
-  const idx = RECEPT.map((_, i) => i).sort(() => Math.random() - 0.5);
+  const idx = alla().map((_, i) => i).sort(() => Math.random() - 0.5);
   return idx.slice(0, DAGAR.length);
 }
 
 function nyttRecept(dag) {
   const anvanda = new Set(state.meny);
-  const kandidater = RECEPT.map((_, i) => i).filter(i => !anvanda.has(i));
+  const kandidater = alla().map((_, i) => i).filter(i => !anvanda.has(i));
   state.meny[dag] = kandidater[Math.floor(Math.random() * kandidater.length)];
   state.bockade = [];
   spara(); rita();
+}
+
+function esc(t) {
+  return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
 function fmt(n) {
@@ -33,7 +41,7 @@ function fmt(n) {
 function byggLista() {
   const summa = new Map();
   for (const i of state.meny) {
-    for (const [namn, mangd, enhet, avd] of RECEPT[i].ing) {
+    for (const [namn, mangd, enhet, avd] of alla()[i].ing) {
       const k = namn + "|" + enhet;
       const o = summa.get(k) || { namn, enhet, avd, mangd: 0 };
       o.mangd += mangd * state.portioner;
@@ -52,12 +60,14 @@ function ritaMeny() {
   const el = document.getElementById("dagar");
   el.innerHTML = "";
   DAGAR.forEach((dag, d) => {
-    const r = RECEPT[state.meny[d]];
+    const r = alla()[state.meny[d]];
     const kort = document.createElement("div");
     kort.className = "kort";
-    kort.innerHTML = `<div class="dag">${dag}</div><div class="ratt">${r.namn}</div>
+    const lank = r.url || "https://www.ica.se/recept/?q=" + encodeURIComponent(r.namn);
+    kort.innerHTML = `<div class="dag">${dag}</div><div class="ratt">${esc(r.namn)}</div>
+      <a class="lank" href="${esc(lank)}" target="_blank" rel="noopener">${r.url ? "Öppna recept ↗" : "Sök recept på ICA ↗"}</a>
       <details><summary>Ingredienser (${state.portioner} port.)</summary><ul>${
-        r.ing.map(([n, m, e]) => `<li>${n} – ${fmt(m * state.portioner)} ${e}</li>`).join("")}</ul></details>`;
+        r.ing.map(([n, m, e]) => `<li>${esc(n)} – ${fmt(m * state.portioner)} ${e}</li>`).join("")}</ul></details>`;
     const b = document.createElement("button");
     b.className = "sekundar"; b.textContent = "🔄 Byt rätt";
     b.onclick = () => nyttRecept(d);
@@ -119,7 +129,59 @@ function ritaButik() {
   });
 }
 
-function rita() { ritaMeny(); ritaLista(); ritaButik(); }
+function gissaAvd(namn) {
+  const n = namn.toLowerCase();
+  for (const r of RECEPT) for (const [rn, , , avd] of r.ing) if (rn.toLowerCase() === n) return avd;
+  return "Övrigt";
+}
+
+// Rad: "200 g Köttfärs" eller "200 g Köttfärs | Kött & fågel"
+function tolkaRad(rad, portioner) {
+  const [vänster, avdText] = rad.split("|").map(x => x.trim());
+  let m = vänster.match(/^([\d.,]+)\s*(\S+)\s+(.+)$/);
+  if (!m) {
+    const k = vänster.match(/^([\d.,]+)\s+(.+)$/);
+    m = k && [k[0], k[1], "st", k[2]];
+  }
+  if (!m) return null;
+  const mangd = parseFloat(m[1].replace(",", ".")) / portioner;
+  const namn = m[3].trim();
+  const avd = state.avdelningar.find(a => a.toLowerCase() === (avdText || "").toLowerCase()) || gissaAvd(namn);
+  return [namn, mangd, m[2], avd];
+}
+
+function ritaRecept() {
+  const el = document.getElementById("egnaLista");
+  el.innerHTML = "";
+  if (!state.egna.length) el.textContent = "Inga egna recept ännu.";
+  state.egna.forEach((r, k) => {
+    const d = document.createElement("div");
+    d.className = "kort";
+    d.innerHTML = `<div class="ratt">${esc(r.namn)}</div>${r.url ? `<a class="lank" href="${esc(r.url)}" target="_blank" rel="noopener">Öppna recept ↗</a>` : ""}`;
+    const b = document.createElement("button");
+    b.className = "sekundar"; b.textContent = "🗑️ Ta bort";
+    b.onclick = () => taBortRecept(k);
+    d.appendChild(b);
+    el.appendChild(d);
+  });
+}
+
+function taBortRecept(k) {
+  const id = RECEPT.length + k;
+  state.egna.splice(k, 1);
+  state.meny = state.meny.map(i => (i > id ? i - 1 : i));
+  state.meny.forEach((i, d) => { if (i === id) nyttReceptUtanRita(d); });
+  state.bockade = [];
+  spara(); rita();
+}
+
+function nyttReceptUtanRita(dag) {
+  const anvanda = new Set(state.meny);
+  const kand = alla().map((_, i) => i).filter(i => !anvanda.has(i));
+  state.meny[dag] = kand[Math.floor(Math.random() * kand.length)];
+}
+
+function rita() { ritaMeny(); ritaLista(); ritaButik(); ritaRecept(); }
 
 // Händelser
 const sel = document.getElementById("portioner");
@@ -147,6 +209,20 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
   document.querySelectorAll("main section").forEach(s => s.hidden = s.id !== b.dataset.tab);
 });
+
+document.getElementById("sparaRecept").onclick = () => {
+  const namn = document.getElementById("rNamn").value.trim();
+  let url = document.getElementById("rUrl").value.trim();
+  const port = Math.max(1, parseInt(document.getElementById("rPort").value) || 4);
+  const ing = document.getElementById("rIng").value.split("\n").map(x => x.trim()).filter(Boolean)
+    .map(x => tolkaRad(x, port));
+  if (!namn) return alert("Ange ett namn.");
+  if (!ing.length || ing.includes(null)) return alert("Skriv varje ingrediens som t.ex. '200 g Köttfärs'.");
+  if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+  state.egna.push({ namn, url, ing });
+  ["rNamn", "rUrl", "rIng"].forEach(i => document.getElementById(i).value = "");
+  spara(); rita();
+};
 
 rita();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
