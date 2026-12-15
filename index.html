@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c8102e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<title>Veckomatsedel</title>
+</head>
+<body>
+<header>
+  <h1>🍽️ Veckomatsedel</h1>
+  <nav>
+    <button data-tab="meny" class="active">Meny</button>
+    <button data-tab="lista">Inköpslista</button>
+    <button data-tab="butik">Butik</button>
+  </nav>
+</header>
+<main>
+  <section id="meny">
+    <div class="rad">
+      <label>Portioner
+        <select id="portioner"></select>
+      </label>
+      <button id="nyVecka" class="primar">🎲 Ny vecka</button>
+    </div>
+    <div id="dagar"></div>
+  </section>
+  <section id="lista" hidden>
+    <div class="rad">
+      <input id="egenVara" placeholder="Lägg till egen vara…">
+      <button id="laggTill" class="primar">+</button>
+    </div>
+    <div id="listaInnehall"></div>
+    <button id="rensaBockade" class="sekundar">Ta bort bockade</button>
+  </section>
+  <section id="butik" hidden>
+    <p>Ordning på avdelningarna i <b>ICA Maxi Sundsvall</b>, i den ordning du går genom butiken. Justera efter hur det faktiskt ser ut – inköpslistan sorteras efter denna.</p>
+    <ol id="avdLista"></ol>
+    <button id="aterstallAvd" class="sekundar">Återställ standardordning</button>
+  </section>
+</main>
+<script src="recept.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
