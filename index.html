@@ -22,12 +22,17 @@
 </header>
 <main>
   <section id="meny">
-    <div class="rad">
-      <label>Portioner
-        <select id="portioner"></select>
-      </label>
-      <button id="nyVecka" class="primar">🎲 Ny vecka</button>
-    </div>
+    <details class="kort mal">
+      <summary>Dagsmål och inställningar</summary>
+      <div class="falt"><label>Protein (g)<input id="mP" type="number" inputmode="numeric"></label>
+        <label>Fett (g)<input id="mF" type="number" inputmode="numeric"></label>
+        <label>Kolhydrater (g)<input id="mC" type="number" inputmode="numeric"></label>
+        <label>Middag, % av dagens kcal<input id="mA" type="number" inputmode="numeric"></label>
+        <label>Antal personer<input id="pers" type="number" inputmode="numeric" min="1"></label></div>
+      <p class="smal">Målen gäller per person och dag. Portionsstorlekarna anpassas automatiskt.</p>
+      <button id="tillampaMal" class="sekundar">Använd mål på nuvarande meny</button>
+    </details>
+    <div class="rad"><button id="nyVecka" class="primar">🎲 Ny vecka</button></div>
     <div id="dagar"></div>
   </section>
   <section id="lista" hidden>
@@ -41,6 +46,7 @@
   <section id="recept" hidden>
     <div class="kort">
       <input id="rNamn" placeholder="Receptets namn">
+      <label>Typ av måltid <select id="rTyp"><option value="middag">Middag</option><option value="lunch">Lunch</option><option value="frukost">Frukost</option><option value="mellanmal">Mellanmål</option></select></label>
       <input id="rUrl" placeholder="Länk till receptet (valfritt)" inputmode="url">
       <label>Antal portioner i receptet <input id="rPort" type="number" min="1" value="4"></label>
       <textarea id="rIng" rows="6" placeholder="En ingrediens per rad, t.ex.&#10;400 g Köttfärs&#10;2 dl Grädde | Mejeri &amp; ägg"></textarea>
@@ -56,6 +62,8 @@
   </section>
 </main>
 <script src="recept.js"></script>
+<script src="naring.js"></script>
+<script src="plan.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

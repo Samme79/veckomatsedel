@@ -1,77 +1,163 @@
 const DAGAR = ["Måndag", "Tisdag", "Onsdag", "Torsdag"];
-const KEY = "veckomatsedel.v1";
+const KEY = "veckomatsedel.v2";
 
 let state = ladda();
-state.egna ||= [];
-
-function alla() { return RECEPT.concat(state.egna); }
-
 
 function ladda() {
+  const grund = {
+    personer: 1, mal: { p: 187, f: 87, c: 249 }, andel: 30, plan: null,
+    avdelningar: [...STANDARD_AVDELNINGAR], extra: [], bockade: [], egna: []
+  };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.meny) return s;
+    if (s && s.plan) return { ...grund, ...s };
+    // Behåll egna recept och butiksordning från första versionen
+    const gammal = JSON.parse(localStorage.getItem("veckomatsedel.v1"));
+    if (gammal) {
+      grund.egna = (gammal.egna || []).map(r => ({ typ: "middag", ...r }));
+      grund.avdelningar = gammal.avdelningar || grund.avdelningar;
+      grund.extra = gammal.extra || [];
+    }
   } catch (e) {}
-  return { portioner: 4, meny: slumpaVecka(), avdelningar: [...STANDARD_AVDELNINGAR], extra: [], bockade: [] };
+  return grund;
 }
 function spara() { localStorage.setItem(KEY, JSON.stringify(state)); }
 
-function slumpaVecka() {
-  const idx = alla().map((_, i) => i).sort(() => Math.random() - 0.5);
-  return idx.slice(0, DAGAR.length);
+function receptLista() { return RECEPT.concat(MALTIDER, state.egna); }
+function hitta(namn) { return receptLista().find(r => r.namn === namn); }
+
+function planeraVecka() {
+  const recept = receptLista();
+  const uteslut = new Set();
+  state.plan = DAGAR.map(() => {
+    const r = planeraDag(recept, state.mal, state.andel / 100, uteslut);
+    uteslut.add(r.val.lunch.namn); uteslut.add(r.val.middag.namn);
+    return tillPlan(r);
+  });
+  state.bockade = [];
+  spara(); rita();
 }
 
-function nyttRecept(dag) {
-  const anvanda = new Set(state.meny);
-  const kandidater = alla().map((_, i) => i).filter(i => !anvanda.has(i));
-  state.meny[dag] = kandidater[Math.floor(Math.random() * kandidater.length)];
+function tillPlan(r) {
+  const dag = {};
+  TYPER.forEach(t => dag[t] = { n: r.val[t].namn, m: r.mult[t] });
+  return dag;
+}
+
+function dagVal(d) {
+  const val = {};
+  TYPER.forEach(t => val[t] = hitta(state.plan[d][t].n));
+  return val;
+}
+
+function anvanda(utomDag) {
+  const s = new Set();
+  state.plan.forEach((dag, i) => { if (i !== utomDag) { s.add(dag.lunch.n); s.add(dag.middag.n); } });
+  return s;
+}
+
+function nyDag(d) {
+  const r = planeraDag(receptLista(), state.mal, state.andel / 100, anvanda(d));
+  state.plan[d] = tillPlan(r);
   state.bockade = [];
+  spara(); rita();
+}
+
+// Byter en enskild måltid och justerar portionerna för resten av dagen
+function bytMaltid(d, typ) {
+  const val = dagVal(d);
+  const fasta = { ...val }; delete fasta[typ];
+  const nuvarande = val[typ];
+  const andra = kandidater(receptLista(), typ).filter(r => r !== nuvarande);
+  if (!andra.length) return;
+  const r = planeraDag(receptLista(), state.mal, state.andel / 100, anvanda(d), { ...fasta, [typ]: slumpa(andra) }, 60);
+  state.plan[d] = tillPlan(r);
+  state.bockade = [];
+  spara(); rita();
+}
+
+function omjusteraAlla() {
+  state.plan = state.plan.map((_, d) => {
+    const val = dagVal(d);
+    const r = justera(val, state.mal, state.andel / 100, null);
+    return tillPlan({ val, ...r });
+  });
   spara(); rita();
 }
 
 function esc(t) {
   return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
-
 function fmt(n) {
-  const r = Math.round(n * 10) / 10;
-  return String(r).replace(".", ",");
+  return String(Math.round(n * 10) / 10).replace(".", ",");
 }
+const heltal = n => Math.round(n);
 
 function byggLista() {
   const summa = new Map();
-  for (const i of state.meny) {
-    for (const [namn, mangd, enhet, avd] of alla()[i].ing) {
-      const k = namn + "|" + enhet;
-      const o = summa.get(k) || { namn, enhet, avd, mangd: 0 };
-      o.mangd += mangd * state.portioner;
-      summa.set(k, o);
-    }
-  }
+  state.plan.forEach((dag, d) => {
+    TYPER.forEach(t => {
+      const r = hitta(dag[t].n);
+      if (!r) return;
+      for (const [namn, mangd, enhet, avd] of r.ing) {
+        const k = namn + "|" + enhet;
+        const o = summa.get(k) || { namn, enhet, avd, mangd: 0 };
+        o.mangd += mangd * dag[t].m * state.personer;
+        summa.set(k, o);
+      }
+    });
+  });
   const rader = [...summa.values()].map(o => ({
     id: o.namn + "|" + o.enhet, namn: o.namn, avd: o.avd,
     text: `${fmt(Math.ceil(o.mangd * 10) / 10)} ${o.enhet}`
   }));
-  for (const e of state.extra) rader.push({ id: "extra|" + e, namn: e, avd: "Övrigt", text: "", extra: true });
+  for (const e of state.extra) rader.push({ id: "extra|" + e, namn: e, avd: "Övrigt", text: "" });
   return rader;
 }
 
+function makroText(t, mal) {
+  const rad = (namn, v, m) => {
+    const diff = v - m;
+    const klass = Math.abs(diff) / m <= 0.05 ? "ok" : "av";
+    return `<span class="${klass}">${namn} ${heltal(v)}/${m} g</span>`;
+  };
+  return `${rad("Protein", t.p, mal.p)} · ${rad("Fett", t.f, mal.f)} · ${rad("Kolh.", t.c, mal.c)} · ${heltal(t.k)} kcal`;
+}
+
 function ritaMeny() {
+  document.getElementById("pers").value = state.personer;
+  document.getElementById("mP").value = state.mal.p;
+  document.getElementById("mF").value = state.mal.f;
+  document.getElementById("mC").value = state.mal.c;
+  document.getElementById("mA").value = state.andel;
   const el = document.getElementById("dagar");
   el.innerHTML = "";
-  DAGAR.forEach((dag, d) => {
-    const r = alla()[state.meny[d]];
+  DAGAR.forEach((dagNamn, d) => {
+    const dag = state.plan[d];
+    const val = dagVal(d);
+    if (TYPER.some(t => !val[t])) { nyDag(d); return; }
+    const mult = {}; TYPER.forEach(t => mult[t] = dag[t].m);
+    const tot = summera(val, mult);
     const kort = document.createElement("div");
     kort.className = "kort";
-    const lank = r.url || "https://www.ica.se/recept/?q=" + encodeURIComponent(r.namn);
-    kort.innerHTML = `<div class="dag">${dag}</div><div class="ratt">${esc(r.namn)}</div>
-      <a class="lank" href="${esc(lank)}" target="_blank" rel="noopener">${r.url ? "Öppna recept ↗" : "Sök recept på ICA ↗"}</a>
-      <details><summary>Ingredienser (${state.portioner} port.)</summary><ul>${
-        r.ing.map(([n, m, e]) => `<li>${esc(n)} – ${fmt(m * state.portioner)} ${e}</li>`).join("")}</ul></details>`;
-    const b = document.createElement("button");
-    b.className = "sekundar"; b.textContent = "🔄 Byt rätt";
-    b.onclick = () => nyttRecept(d);
-    kort.appendChild(b);
+    let html = `<div class="dag">${dagNamn}</div><div class="summa">${makroText(tot, state.mal)}</div>`;
+    TYPER.forEach(t => {
+      const r = val[t], m = makron(r), x = dag[t].m;
+      const lank = r.url || "https://www.ica.se/recept/?q=" + encodeURIComponent(r.namn);
+      html += `<div class="maltid" data-typ="${t}">
+        <div class="maltidrad"><span class="typ">${TYP_NAMN[t]}</span>
+          <span class="ratt">${esc(r.namn)}</span>
+          <button class="byt" title="Byt">🔄</button></div>
+        <div class="smal">${fmt(x * state.personer)} port. · ${heltal(m.k * x)} kcal · P ${heltal(m.p * x)} · F ${heltal(m.f * x)} · K ${heltal(m.c * x)} ·
+          <a class="lank" href="${esc(lank)}" target="_blank" rel="noopener">${r.url ? "recept ↗" : "sök på ICA ↗"}</a></div>
+        <details><summary>Ingredienser</summary><ul>${
+          r.ing.map(([n, a, e]) => `<li>${esc(n)} – ${fmt(a * x * state.personer)} ${esc(e)}</li>`).join("")}</ul></details>
+      </div>`;
+    });
+    html += `<button class="sekundar nyDag">🎲 Ny dag</button>`;
+    kort.innerHTML = html;
+    kort.querySelectorAll(".byt").forEach(b => b.onclick = () => bytMaltid(d, b.closest(".maltid").dataset.typ));
+    kort.querySelector(".nyDag").onclick = () => nyDag(d);
     el.appendChild(kort);
   });
 }
@@ -115,7 +201,7 @@ function ritaButik() {
   ol.innerHTML = "";
   state.avdelningar.forEach((a, i) => {
     const li = document.createElement("li");
-    li.innerHTML = `<span>${a}</span>`;
+    li.innerHTML = `<span>${esc(a)}</span>`;
     const flytta = (delta) => {
       const j = i + delta;
       if (j < 0 || j >= state.avdelningar.length) return;
@@ -131,7 +217,7 @@ function ritaButik() {
 
 function gissaAvd(namn) {
   const n = namn.toLowerCase();
-  for (const r of RECEPT) for (const [rn, , , avd] of r.ing) if (rn.toLowerCase() === n) return avd;
+  for (const r of RECEPT.concat(MALTIDER)) for (const [rn, , , avd] of r.ing) if (rn.toLowerCase() === n) return avd;
   return "Övrigt";
 }
 
@@ -157,7 +243,10 @@ function ritaRecept() {
   state.egna.forEach((r, k) => {
     const d = document.createElement("div");
     d.className = "kort";
-    d.innerHTML = `<div class="ratt">${esc(r.namn)}</div>${r.url ? `<a class="lank" href="${esc(r.url)}" target="_blank" rel="noopener">Öppna recept ↗</a>` : ""}`;
+    const saknas = makron(r).saknas;
+    d.innerHTML = `<div class="dag">${TYP_NAMN[r.typ || "middag"]}</div><div class="ratt">${esc(r.namn)}</div>${
+      r.url ? `<a class="lank" href="${esc(r.url)}" target="_blank" rel="noopener">Öppna recept ↗</a>` : ""}${
+      saknas.length ? `<div class="varning">Saknar näringsdata för: ${esc(saknas.join(", "))}. Receptet används därför inte i planeringen.</div>` : ""}`;
     const b = document.createElement("button");
     b.className = "sekundar"; b.textContent = "🗑️ Ta bort";
     b.onclick = () => taBortRecept(k);
@@ -167,29 +256,23 @@ function ritaRecept() {
 }
 
 function taBortRecept(k) {
-  const id = RECEPT.length + k;
+  const namn = state.egna[k].namn;
   state.egna.splice(k, 1);
-  state.meny = state.meny.map(i => (i > id ? i - 1 : i));
-  state.meny.forEach((i, d) => { if (i === id) nyttReceptUtanRita(d); });
-  state.bockade = [];
+  state.plan.forEach((dag, d) => { if (TYPER.some(t => dag[t].n === namn)) nyDag(d); });
   spara(); rita();
-}
-
-function nyttReceptUtanRita(dag) {
-  const anvanda = new Set(state.meny);
-  const kand = alla().map((_, i) => i).filter(i => !anvanda.has(i));
-  state.meny[dag] = kand[Math.floor(Math.random() * kand.length)];
 }
 
 function rita() { ritaMeny(); ritaLista(); ritaButik(); ritaRecept(); }
 
 // Händelser
-const sel = document.getElementById("portioner");
-for (let i = 1; i <= 8; i++) sel.add(new Option(i, i, false, i === state.portioner));
-sel.onchange = () => { state.portioner = +sel.value; spara(); rita(); };
-document.getElementById("nyVecka").onclick = () => {
-  state.meny = slumpaVecka(); state.bockade = []; spara(); rita();
-};
+function lasMal() {
+  const n = id => Math.max(1, parseFloat(document.getElementById(id).value) || 1);
+  state.mal = { p: n("mP"), f: n("mF"), c: n("mC") };
+  state.andel = Math.min(80, Math.max(10, n("mA")));
+  state.personer = Math.max(1, Math.round(n("pers")));
+}
+document.getElementById("tillampaMal").onclick = () => { lasMal(); omjusteraAlla(); };
+document.getElementById("nyVecka").onclick = () => { lasMal(); planeraVecka(); };
 function laggTill() {
   const inp = document.getElementById("egenVara");
   const v = inp.value.trim();
@@ -209,20 +292,20 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
   document.querySelectorAll("main section").forEach(s => s.hidden = s.id !== b.dataset.tab);
 });
-
 document.getElementById("sparaRecept").onclick = () => {
   const namn = document.getElementById("rNamn").value.trim();
   let url = document.getElementById("rUrl").value.trim();
   const port = Math.max(1, parseInt(document.getElementById("rPort").value) || 4);
+  const typ = document.getElementById("rTyp").value;
   const ing = document.getElementById("rIng").value.split("\n").map(x => x.trim()).filter(Boolean)
     .map(x => tolkaRad(x, port));
   if (!namn) return alert("Ange ett namn.");
   if (!ing.length || ing.includes(null)) return alert("Skriv varje ingrediens som t.ex. '200 g Köttfärs'.");
   if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
-  state.egna.push({ namn, url, ing });
+  state.egna.push({ typ, namn, url, ing });
   ["rNamn", "rUrl", "rIng"].forEach(i => document.getElementById(i).value = "");
   spara(); rita();
 };
 
-rita();
+if (!state.plan) planeraVecka(); else rita();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");

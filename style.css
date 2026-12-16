@@ -28,3 +28,16 @@ ol li span { flex: 1; }
 textarea, .kort input:not([type=number]) { width: 100%; font-size: 1rem; padding: 10px; border: 1px solid #ccc; border-radius: 8px; margin-bottom: 8px; font-family: inherit; }
 .kort input[type=number] { width: 70px; }
 .lank { display: inline-block; margin-bottom: 8px; color: #c8102e; font-size: .9rem; }
+.summa { font-size: .85rem; margin: 4px 0 10px; }
+.ok { color: #1a7f37; font-weight: 600; }
+.av { color: #b35900; font-weight: 600; }
+.maltid { border-top: 1px solid #eee; padding: 8px 0; }
+.maltidrad { display: flex; align-items: center; gap: 8px; }
+.typ { font-size: .7rem; text-transform: uppercase; color: #777; width: 70px; flex-shrink: 0; }
+.maltidrad .ratt { flex: 1; font-size: 1rem; margin: 0; }
+.byt { padding: 4px 8px; }
+.smal { font-size: .8rem; color: #666; margin: 2px 0; }
+.falt { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.falt label { font-size: .8rem; display: flex; flex-direction: column; gap: 4px; }
+.falt input { width: 100%; }
+.varning { background: #fff3cd; padding: 8px; border-radius: 8px; font-size: .85rem; margin-bottom: 8px; }

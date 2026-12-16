@@ -143,7 +143,7 @@ const RECEPT = [
     ["Tomat", 0.5, "st", "Frukt & grönt"], ["Gurka", 0.2, "st", "Frukt & grönt"], ["Salladsmix", 40, "g", "Frukt & grönt"]] },
   { namn: "Grillad kyckling med klyftpotatis", ing: [
     ["Kycklinglår", 200, "g", "Kött & fågel"], ["Potatis", 250, "g", "Frukt & grönt"],
-    ["Grillkrydda", 0.5, "tsk", "Kryddor"], ["Majs", 0.5, "st", "Frukt & grönt"], ["Aioli", 1, "msk", "Konserver & såser"]] },
+    ["Grillkrydda", 0.5, "tsk", "Kryddor"], ["Majskolv", 0.5, "st", "Frukt & grönt"], ["Aioli", 1, "msk", "Konserver & såser"]] },
   { namn: "Köttfärssås med mos", ing: [
     ["Köttfärs", 130, "g", "Kött & fågel"], ["Potatis", 250, "g", "Frukt & grönt"], ["Mjölk", 0.5, "dl", "Mejeri & ägg"],
     ["Krossade tomater", 80, "g", "Konserver & såser"], ["Gul lök", 0.3, "st", "Frukt & grönt"], ["Ärtor", 50, "g", "Fryst"]] },
@@ -181,7 +181,7 @@ const RECEPT = [
     ["Fiskfilé (torsk/sej)", 130, "g", "Fisk & skaldjur"], ["Potatis", 200, "g", "Frukt & grönt"],
     ["Grädde", 0.7, "dl", "Mejeri & ägg"], ["Riven ost", 0.5, "dl", "Ost"], ["Broccoli", 80, "g", "Frukt & grönt"]] },
   { namn: "Hot dogs", ing: [
-    ["Korv", 2, "st", "Chark"], ["Korvbröd", 2, "st", "Bröd"], ["Rostad lök", 1, "msk", "Konserver & såser"],
+    ["Grillkorv", 2, "st", "Chark"], ["Korvbröd", 2, "st", "Bröd"], ["Rostad lök", 1, "msk", "Konserver & såser"],
     ["Ketchup", 1, "msk", "Konserver & såser"], ["Senap", 1, "tsk", "Konserver & såser"], ["Potatismos (pulver)", 0.5, "dl", "Skafferi & torrvaror"]] },
   { namn: "Kikärtscurry", ing: [
     ["Kikärtor", 100, "g", "Konserver & såser"], ["Krossade tomater", 100, "g", "Konserver & såser"],
