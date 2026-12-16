@@ -29,10 +29,14 @@ function hitta(namn) { return receptLista().find(r => r.namn === namn); }
 function planeraVecka() {
   const recept = receptLista();
   const uteslut = new Set();
-  state.plan = DAGAR.map(() => {
-    const r = planeraDag(recept, state.mal, state.andel / 100, uteslut);
+  state.plan = [];
+  state.matlada = true;
+  DAGAR.forEach((_, d) => {
+    // Lunchen är matlåda från gårdagens middag (måndag väljs fritt)
+    const fasta = d > 0 ? { lunch: hitta(state.plan[d - 1].middag.n) } : {};
+    const r = planeraDag(recept, state.mal, state.andel / 100, uteslut, fasta);
     uteslut.add(r.val.lunch.namn); uteslut.add(r.val.middag.namn);
-    return tillPlan(r);
+    state.plan.push(tillPlan(r));
   });
   state.bockade = [];
   spara(); rita();
@@ -56,15 +60,29 @@ function anvanda(utomDag) {
   return s;
 }
 
+// Dagens lunch är gårdagens middag; justerar portionerna för dagen efter när middagen ändrats
+function synkaLunch(d) {
+  if (d + 1 >= state.plan.length) return;
+  const nasta = state.plan[d + 1];
+  nasta.lunch = { n: state.plan[d].middag.n, m: nasta.lunch.m };
+  const val = dagVal(d + 1);
+  if (TYPER.some(t => !val[t])) return;
+  const r = justera(val, state.mal, state.andel / 100, { frukost: nasta.frukost.m, lunch: nasta.lunch.m, middag: nasta.middag.m, mellanmal: nasta.mellanmal.m });
+  state.plan[d + 1] = tillPlan({ val, ...r });
+}
+
 function nyDag(d) {
-  const r = planeraDag(receptLista(), state.mal, state.andel / 100, anvanda(d));
+  const fasta = d > 0 ? { lunch: hitta(state.plan[d - 1].middag.n) } : {};
+  const r = planeraDag(receptLista(), state.mal, state.andel / 100, anvanda(d), fasta);
   state.plan[d] = tillPlan(r);
+  synkaLunch(d);
   state.bockade = [];
   spara(); rita();
 }
 
 // Byter en enskild måltid och justerar portionerna för resten av dagen
 function bytMaltid(d, typ) {
+  if (typ === "lunch" && d > 0) return;
   const val = dagVal(d);
   const fasta = { ...val }; delete fasta[typ];
   const nuvarande = val[typ];
@@ -72,6 +90,7 @@ function bytMaltid(d, typ) {
   if (!andra.length) return;
   const r = planeraDag(receptLista(), state.mal, state.andel / 100, anvanda(d), { ...fasta, [typ]: slumpa(andra) }, 60);
   state.plan[d] = tillPlan(r);
+  synkaLunch(d);
   state.bockade = [];
   spara(); rita();
 }
@@ -145,9 +164,9 @@ function ritaMeny() {
       const r = val[t], m = makron(r), x = dag[t].m;
       const lank = r.url || "https://www.ica.se/recept/?q=" + encodeURIComponent(r.namn);
       html += `<div class="maltid" data-typ="${t}">
-        <div class="maltidrad"><span class="typ">${TYP_NAMN[t]}</span>
+        <div class="maltidrad"><span class="typ">${t === "lunch" && d > 0 ? "Lunch (matlåda)" : TYP_NAMN[t]}</span>
           <span class="ratt">${esc(r.namn)}</span>
-          <button class="byt" title="Byt">🔄</button></div>
+          ${t === "lunch" && d > 0 ? "" : '<button class="byt" title="Byt">🔄</button>'}</div>
         <div class="smal">${fmt(x * state.personer)} port. · ${heltal(m.k * x)} kcal · P ${heltal(m.p * x)} · F ${heltal(m.f * x)} · K ${heltal(m.c * x)} ·
           <a class="lank" href="${esc(lank)}" target="_blank" rel="noopener">${r.url ? "recept ↗" : "sök på ICA ↗"}</a></div>
         <details><summary>Ingredienser</summary><ul>${
@@ -258,7 +277,10 @@ function ritaRecept() {
 function taBortRecept(k) {
   const namn = state.egna[k].namn;
   state.egna.splice(k, 1);
-  state.plan.forEach((dag, d) => { if (TYPER.some(t => dag[t].n === namn)) nyDag(d); });
+  state.plan.forEach((dag, d) => {
+    const berord = TYPER.some(t => dag[t].n === namn && !(t === "lunch" && d > 0));
+    if (berord) nyDag(d);
+  });
   spara(); rita();
 }
 
@@ -307,5 +329,13 @@ document.getElementById("sparaRecept").onclick = () => {
   spara(); rita();
 };
 
-if (!state.plan) planeraVecka(); else rita();
+if (!state.plan) planeraVecka();
+else {
+  if (!state.matlada) {
+    state.matlada = true;
+    for (let d = 0; d + 1 < state.plan.length; d++) synkaLunch(d);
+    spara();
+  }
+  rita();
+}
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
