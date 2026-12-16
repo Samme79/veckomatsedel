@@ -112,6 +112,17 @@ function fmt(n) {
 }
 const heltal = n => Math.round(n);
 
+const STYCKEENHETER = ["st", "skiva", "burk", "kruka", "påse", "tärning", "klyfta", "bit"];
+
+// Mängd i gram (med ungefärligt antal i klammer för stycksaker)
+function visaMangd(namn, mangd, enhet, avrunda) {
+  const g = gramAv(namn, mangd, enhet);
+  if (g == null) return `${fmt(avrunda ? Math.ceil(mangd * 10) / 10 : mangd)} ${enhet}`;
+  const gTxt = avrunda ? Math.ceil(g) : (g < 10 ? fmt(g) : heltal(g));
+  const stycken = STYCKEENHETER.includes(enhet) ? ` (≈ ${avrunda ? Math.ceil(mangd - 0.05) : fmt(mangd)} ${enhet})` : "";
+  return `${gTxt} g${stycken}`;
+}
+
 function byggLista() {
   const summa = new Map();
   state.plan.forEach((dag, d) => {
@@ -128,7 +139,7 @@ function byggLista() {
   });
   const rader = [...summa.values()].map(o => ({
     id: o.namn + "|" + o.enhet, namn: o.namn, avd: o.avd,
-    text: `${fmt(Math.ceil(o.mangd * 10) / 10)} ${o.enhet}`
+    text: visaMangd(o.namn, o.mangd, o.enhet, true)
   }));
   for (const e of state.extra) rader.push({ id: "extra|" + e, namn: e, avd: "Övrigt", text: "" });
   return rader;
@@ -170,7 +181,7 @@ function ritaMeny() {
         <div class="smal">${fmt(x * state.personer)} port. · ${heltal(m.k * x)} kcal · P ${heltal(m.p * x)} · F ${heltal(m.f * x)} · K ${heltal(m.c * x)} ·
           <a class="lank" href="${esc(lank)}" target="_blank" rel="noopener">${r.url ? "recept ↗" : "sök på ICA ↗"}</a></div>
         <details><summary>Ingredienser</summary><ul>${
-          r.ing.map(([n, a, e]) => `<li>${esc(n)} – ${fmt(a * x * state.personer)} ${esc(e)}</li>`).join("")}</ul></details>
+          r.ing.map(([n, a, e]) => `<li>${esc(n)} – ${esc(visaMangd(n, a * x * state.personer, e, false))}</li>`).join("")}</ul></details>
       </div>`;
     });
     html += `<button class="sekundar nyDag">🎲 Ny dag</button>`;
