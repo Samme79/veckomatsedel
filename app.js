@@ -341,6 +341,26 @@ document.getElementById("sparaRecept").onclick = () => {
   spara(); rita();
 };
 
+// Julteman (kan stängas av)
+(function () {
+  const snow = document.getElementById("snow");
+  for (let i = 0; i < 28; i++) {
+    const f = document.createElement("span");
+    f.textContent = "❄";
+    f.style.left = Math.random() * 100 + "%";
+    f.style.fontSize = 8 + Math.random() * 12 + "px";
+    f.style.animationDuration = 8 + Math.random() * 10 + "s";
+    f.style.animationDelay = -Math.random() * 15 + "s";
+    snow.appendChild(f);
+  }
+  const pa = localStorage.getItem("veckomatsedel.jul") !== "av";
+  document.body.classList.toggle("jul", pa);
+  document.getElementById("julKnapp").onclick = () => {
+    const nu = document.body.classList.toggle("jul");
+    localStorage.setItem("veckomatsedel.jul", nu ? "pa" : "av");
+  };
+})();
+
 if (!state.plan) planeraVecka();
 else {
   const fast = receptLista().find(r => r.fast);
