@@ -97,6 +97,12 @@ const MALTIDER = [
     ["Keso", 150, "g", "Mejeri & ägg"], ["Knäckebröd", 3, "skiva", "Skafferi & torrvaror"], ["Gurka", 0.2, "st", "Frukt & grönt"]] },
   { typ: "mellanmal", namn: "Yoghurt med müsli", ing: [
     ["Naturell yoghurt", 2.5, "dl", "Mejeri & ägg"], ["Müsli", 40, "g", "Skafferi & torrvaror"], ["Äpple", 1, "st", "Frukt & grönt"]] },
+  // Fast dagligt mellanmål med egna näringsvärden (anges per portion)
+  { typ: "mellanmal", fast: true, namn: "Grekisk yoghurt med proteinpulver och majskakor",
+    makro: { k: 539, p: 45, f: 16, c: 53 }, ing: [
+    ["Grekisk yoghurt", 235, "g", "Mejeri & ägg"], ["Proteinpulver", 25, "g", "Skafferi & torrvaror"],
+    ["Honung", 10, "g", "Skafferi & torrvaror"], ["Mörk choklad 86%", 25, "g", "Skafferi & torrvaror"],
+    ["Majskakor", 40, "g", "Skafferi & torrvaror"]] },
   { typ: "mellanmal", namn: "Smörgås med messmör", ing: [
     ["Fullkornsbröd", 2, "skiva", "Bröd"], ["Messmör", 2, "msk", "Mejeri & ägg"], ["Mjölk", 2, "dl", "Mejeri & ägg"]] }
 ];

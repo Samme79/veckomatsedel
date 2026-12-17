@@ -19,6 +19,11 @@ const makroCache = new Map();
 // Näringsvärden för en portion av receptet
 function makron(r) {
   if (makroCache.has(r)) return makroCache.get(r);
+  if (r.makro) {
+    const f = { ...r.makro, saknas: [] };
+    makroCache.set(r, f);
+    return f;
+  }
   const t = { k: 0, p: 0, f: 0, c: 0, saknas: [] };
   for (const [namn, mangd, enhet] of r.ing) {
     const e = NARING_LC[namn.toLowerCase()];
@@ -57,7 +62,8 @@ function justera(val, mal, andel, start) {
     let andrad = false;
     for (const typ of TYPER) {
       let basta = mult[typ], bastaFel = fel(summera(val, mult), mal, andel, mult);
-      for (let m = SPANN[typ][0]; m <= SPANN[typ][1] + 1e-9; m += STEG) {
+      const spann = val[typ].fast ? [1, 1] : SPANN[typ];
+      for (let m = spann[0]; m <= spann[1] + 1e-9; m += STEG) {
         const test = { ...mult, [typ]: m };
         const f = fel(summera(val, test), mal, andel, test);
         if (f < bastaFel - 1e-12) { bastaFel = f; basta = m; }
@@ -81,6 +87,8 @@ function slumpa(lista) { return lista[Math.floor(Math.random() * lista.length)];
 
 // Väljer recept för en dag. fasta = { typ: recept } som inte ska bytas, uteslut = receptnamn som redan används andra dagar
 function planeraDag(recept, mal, andel, uteslut = new Set(), fasta = {}, forsok = 300) {
+  const fast = recept.find(r => r.fast);
+  if (fast && !fasta.mellanmal) fasta = { ...fasta, mellanmal: fast };
   const lista = {};
   TYPER.forEach(t => {
     let k = kandidater(recept, t);

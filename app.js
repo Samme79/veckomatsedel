@@ -31,6 +31,7 @@ function planeraVecka() {
   const uteslut = new Set();
   state.plan = [];
   state.matlada = true;
+  state.fastMellanmal = true;
   DAGAR.forEach((_, d) => {
     // Lunchen är matlåda från gårdagens middag (måndag väljs fritt)
     const fasta = d > 0 ? { lunch: hitta(state.plan[d - 1].middag.n) } : {};
@@ -82,7 +83,7 @@ function nyDag(d) {
 
 // Byter en enskild måltid och justerar portionerna för resten av dagen
 function bytMaltid(d, typ) {
-  if (typ === "lunch" && d > 0) return;
+  if ((typ === "lunch" && d > 0) || typ === "mellanmal") return;
   const val = dagVal(d);
   const fasta = { ...val }; delete fasta[typ];
   const nuvarande = val[typ];
@@ -177,7 +178,7 @@ function ritaMeny() {
       html += `<div class="maltid" data-typ="${t}">
         <div class="maltidrad"><span class="typ">${t === "lunch" && d > 0 ? "Lunch (matlåda)" : TYP_NAMN[t]}</span>
           <span class="ratt">${esc(r.namn)}</span>
-          ${t === "lunch" && d > 0 ? "" : '<button class="byt" title="Byt">🔄</button>'}</div>
+          ${(t === "lunch" && d > 0) || r.fast ? "" : '<button class="byt" title="Byt">🔄</button>'}</div>
         <div class="smal">${fmt(x * state.personer)} port. · ${heltal(m.k * x)} kcal · P ${heltal(m.p * x)} · F ${heltal(m.f * x)} · K ${heltal(m.c * x)} ·
           <a class="lank" href="${esc(lank)}" target="_blank" rel="noopener">${r.url ? "recept ↗" : "sök på ICA ↗"}</a></div>
         <details><summary>Ingredienser</summary><ul>${
@@ -342,6 +343,12 @@ document.getElementById("sparaRecept").onclick = () => {
 
 if (!state.plan) planeraVecka();
 else {
+  const fast = receptLista().find(r => r.fast);
+  if (fast && !state.fastMellanmal) {
+    state.fastMellanmal = true;
+    state.plan.forEach(dag => dag.mellanmal = { n: fast.namn, m: 1 });
+    omjusteraAlla();
+  }
   if (!state.matlada) {
     state.matlada = true;
     for (let d = 0; d + 1 < state.plan.length; d++) synkaLunch(d);
